@@ -6,10 +6,9 @@ Este é um projeto pessoal, que tem como objetivo aprender desenvolvimento de so
 
 ## Como correr
 
-```bash
-python3 -m venv venv
-venv/bin/pip install -r requirements.txt
+Na primeira vez, o `run.py` cria o `venv/` e instala o `src/requirements.txt` sozinho. Depois só volta a instalar quando esse ficheiro mudar.
 
+```bash
 python3 run.py           # sistema normal
 python3 run.py --teste   # modo de teste (atribuições simuladas)
 ```
@@ -23,6 +22,7 @@ docs/          documento técnico e cartas do aeródromo (docs/cartas/)
 src/
   backend/     motor: radar VATSIM, ocupação e atribuição de stands
   frontend/    dashboard Streamlit
+  requirements.txt  dependências Python (instaladas pelo run.py)
 run.py         arranca tudo (motor + dashboard)
 ```
 

@@ -5,6 +5,7 @@ Uso:
     python3 run.py           # modo normal (assign_stands.py)
     python3 run.py --teste   # modo de teste (test_assignment.py)
 """
+import hashlib
 import subprocess
 import sys
 import time
@@ -13,22 +14,51 @@ from pathlib import Path
 BASE_DIR = Path(__file__).resolve().parent
 
 # ==========================================
+# PREPARAR O VENV E AS DEPENDÊNCIAS
+# ==========================================
+VENV_DIR = BASE_DIR / "venv"
+VENV_PYTHON = VENV_DIR / "bin" / "python"
+REQUIREMENTS = BASE_DIR / "src" / "requirements.txt"
+REQ_HASH_FILE = VENV_DIR / ".requirements.sha256"
+
+
+def preparar_venv():
+    """Cria o venv se não existir e instala o requirements.txt só quando mudou."""
+    if not VENV_PYTHON.exists():
+        print("📦 Pasta 'venv' não encontrada. A criar o ambiente virtual...")
+        r = subprocess.run([sys.executable, "-m", "venv", str(VENV_DIR)])
+        if r.returncode != 0 or not VENV_PYTHON.exists():
+            print("❌ ERRO: não foi possível criar o venv.")
+            print("👉 No Ubuntu/WSL instala o módulo com: sudo apt install python3-venv")
+            sys.exit(1)
+
+    if not REQUIREMENTS.exists():
+        return
+
+    req_hash = hashlib.sha256(REQUIREMENTS.read_bytes()).hexdigest()
+    if REQ_HASH_FILE.exists() and REQ_HASH_FILE.read_text().strip() == req_hash:
+        return  # Dependências já instaladas e o requirements.txt não mudou
+
+    print("📥 A instalar/atualizar as dependências (src/requirements.txt)...")
+    r = subprocess.run([str(VENV_PYTHON), "-m", "pip", "install", "-r", str(REQUIREMENTS)])
+    if r.returncode != 0:
+        print("❌ ERRO: a instalação das dependências falhou (vê as mensagens acima).")
+        sys.exit(1)
+    REQ_HASH_FILE.write_text(req_hash)
+    print("✅ Dependências prontas.\n")
+
+
+# ==========================================
 # TRUQUE MÁGICO: AUTO-ATIVAR O VENV
 # ==========================================
 if sys.prefix == sys.base_prefix:
-    venv_python = BASE_DIR / "venv" / "bin" / "python"
-
-    if venv_python.exists():
-        print("🔄 Ambiente virtual não detetado. A reiniciar o script dentro do venv...\n")
-        try:
-            subprocess.run([str(venv_python), str(Path(__file__).resolve())] + sys.argv[1:])
-        except KeyboardInterrupt:
-            pass  # Ignora o erro feio quando fazes Ctrl+C
-        sys.exit(0)
-    else:
-        print("❌ ERRO: A pasta 'venv' não foi encontrada!")
-        print("👉 Cria o ambiente com: python3 -m venv venv && venv/bin/pip install -r requirements.txt")
-        sys.exit(1)
+    preparar_venv()
+    print("🔄 A reiniciar o script dentro do venv...\n")
+    try:
+        subprocess.run([str(VENV_PYTHON), str(Path(__file__).resolve())] + sys.argv[1:])
+    except KeyboardInterrupt:
+        pass  # Ignora o erro feio quando fazes Ctrl+C
+    sys.exit(0)
 
 
 # ==========================================

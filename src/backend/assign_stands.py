@@ -1,25 +1,32 @@
 import csv
+import requests
 import random
 import time
 import os
 from pathlib import Path
 
 # ==========================================
-# CONFIGURAÇÕES DE CAMINHOS E TEMPO
+# 1. CONFIGURAÇÕES
 # ==========================================
-BASE_DIR = Path(__file__).resolve().parent.parent
+BASE_DIR = Path(__file__).resolve().parents[2]
 DATA_DIR = BASE_DIR / "data"
 
 STANDS_FILE = DATA_DIR / "lppr_stands.csv"
+FLIGHTS_FILE = DATA_DIR / "lppr_voos_ativos.csv"
 AIRCRAFT_FILE = DATA_DIR / "aircraft_categories.csv"
-OCCUPANCY_FILE = DATA_DIR / "lppr_stands_ocupacao.csv"
-FLIGHTS_FILE = DATA_DIR / "lppr_voos_ativos.csv" 
-OUTPUT_FILE = DATA_DIR / "lppr_atribuicoes_teste.csv" 
+OCCUPANCY_FILE = DATA_DIR / "lppr_stands_ocupacao.csv" 
+OUTPUT_FILE = DATA_DIR / "lppr_atribuicoes.csv" 
 
-REFRESH_RATE = 15 # Tempo entre cada atualização
+# Tempo entre cada verificação (recomendo 15s para alinhar com os outros scripts)
+REFRESH_RATE = 15 
+
+ATC_BLOCKERS = [
+    'LPPR_DEL', 'LPPR_GND', 'LPPR_TWR', 'LPPR_APP',
+    'LPPC_CTR', 'LPPC_N_CTR', 'LPPC_NU_CTR', 'LPPC_E_CTR'
+]
 
 # ==========================================
-# FUNÇÕES DE APOIO
+# 2. FUNÇÕES
 # ==========================================
 def load_csv(filepath):
     if not filepath.exists(): return []
@@ -45,18 +52,30 @@ def get_compatible_stands(plane_cat):
     if plane_cat == 'L': return ['H', 'M', 'L']
     return ['M']
 
+def is_atc_online():
+    url = "https://data.vatsim.net/v3/vatsim-data.json"
+    try:
+        response = requests.get(url, timeout=10)
+        data = response.json()
+        return [c.get('callsign').upper() for c in data.get('controllers', []) if c.get('callsign', '').upper() in ATC_BLOCKERS]
+    except Exception:
+        return []
+
 # ==========================================
-# LÓGICA DE TESTE (Apenas uma execução)
+# 3. LÓGICA PRINCIPAL (Apenas uma execução)
 # ==========================================
-def run_test_assignment():
+def run_assignment():
+    if is_atc_online():
+        print("🛑 ATC online. Atribuição automática suspensa.")
+        return 
+
     stands = load_csv(STANDS_FILE)
+    flights = load_csv(FLIGHTS_FILE)
     aircraft_data = load_csv(AIRCRAFT_FILE)
     ocupacao_data = load_csv(OCCUPANCY_FILE)
-    flights = load_csv(FLIGHTS_FILE) 
 
-    # Se o ficheiro de voos estiver vazio, limpa o ficheiro de atribuições do teste
     if not flights:
-        print("Nenhum voo ativo no ficheiro de chegadas. O ficheiro de teste foi limpo.")
+        print("Nenhum voo ativo no ficheiro de chegadas. O ficheiro de atribuições será limpo.")
         with open(OUTPUT_FILE, mode='w', newline='', encoding='utf-8') as f:
             writer = csv.DictWriter(f, fieldnames=['callsign', 'icao', 'categoria', 'stand_atribuido', 'status', 'match'])
             writer.writeheader()
@@ -69,16 +88,12 @@ def run_test_assignment():
                 existing_assignments[row['callsign']] = row['stand_atribuido']
 
     stands_fisicamente_ocupados = {row['stand'] for row in ocupacao_data if row.get('status') == 'OCUPADO'}
-    
-    if stands_fisicamente_ocupados:
-        print(f"⚠️ Stands bloqueados por ocupação: {', '.join(stands_fisicamente_ocupados)}\n")
 
     categories_dict = {}
     for row in aircraft_data:
         icao = (row.get('icao_type') or '').strip().upper()
         cat = (row.get('category') or '').strip().upper()
-        if icao:
-            categories_dict[icao] = cat
+        if icao: categories_dict[icao] = cat
 
     available_stands = []
     for s in stands:
@@ -94,7 +109,6 @@ def run_test_assignment():
         airline = callsign[:3].upper() 
         plane_cat = categories_dict.get(icao, 'M')
         
-        # --- MANTER STAND ATRIBUÍDO (SE ESTIVER LIVRE) ---
         if callsign in existing_assignments:
             stand_mantido = existing_assignments[callsign]
             
@@ -113,7 +127,6 @@ def run_test_assignment():
             else:
                 print(f"⚠️ {callsign} tinha o stand {stand_mantido}, mas está ocupado. A procurar novo...")
 
-        # --- NOVA ATRIBUIÇÃO ---
         allowed_stands_cats = get_compatible_stands(plane_cat)
         candidates = [
             s for s in available_stands 
@@ -155,29 +168,29 @@ def run_test_assignment():
             'stand_atribuido': assigned['stand'], 'status': 'ATRIBUIDO', 'match': match_type
         })
 
-    # Grava o ficheiro final 
     with open(OUTPUT_FILE, mode='w', newline='', encoding='utf-8') as f:
         writer = csv.DictWriter(f, fieldnames=['callsign', 'icao', 'categoria', 'stand_atribuido', 'status', 'match'])
         writer.writeheader()
         writer.writerows(resultados_atribuicao)
+    
     print("-" * 80)
-    print(f"💾 Ficheiro de teste guardado em: {OUTPUT_FILE.name}")
-    print(f"   Total de aviões processados: {len(resultados_atribuicao)}")
+    print(f"💾 Atribuições guardadas em: {OUTPUT_FILE.name}")
+    print(f"   Total de aviões no ficheiro: {len(resultados_atribuicao)}")
 
 # ==========================================
-# CICLO INFINITO
+# 4. CICLO INFINITO
 # ==========================================
 if __name__ == "__main__":
-    print(f"🧪 Teste de Atribuição LPPR ligado (Atualiza a cada {REFRESH_RATE}s). Ctrl+C para parar.")
+    print(f"🧠 Cérebro de Atribuição LPPR ligado (Atualiza a cada {REFRESH_RATE}s). Ctrl+C para parar.")
     try:
         while True:
-            os.system('clear') 
+            os.system('clear') # Limpa o terminal a cada ciclo
             print(f"⏱️  Verificação às {time.strftime('%H:%M:%S')}")
             print("=" * 80)
             
-            run_test_assignment()
+            run_assignment()
             
-            print(f"\n⏳ A aguardar {REFRESH_RATE} segundos para a próxima verificação...")
+            print(f"\n⏳ A aguardar {REFRESH_RATE} segundos para a próxima atribuição...")
             time.sleep(REFRESH_RATE)
     except KeyboardInterrupt:
-        print("\n\nTeste desligado pelo utilizador.")
+        print("\n\nCérebro desligado pelo utilizador.")

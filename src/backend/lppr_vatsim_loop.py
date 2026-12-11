@@ -16,7 +16,7 @@ LPPR_LON = -8.6817
 MAX_DISTANCE_NM = 60.0 
 
 # Define o caminho da pasta data e do ficheiro
-BASE_DIR = Path(__file__).resolve().parent.parent 
+BASE_DIR = Path(__file__).resolve().parents[2] 
 DATA_FILE = BASE_DIR / "data" / "lppr_voos_ativos.csv"
 
 # ADICIONADO: Função para calcular a distância em Milhas Náuticas

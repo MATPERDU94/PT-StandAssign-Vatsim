@@ -8,7 +8,7 @@ from pathlib import Path
 # ==========================================
 # CONFIGURAÇÕES DE CAMINHOS E TEMPO
 # ==========================================
-BASE_DIR = Path(__file__).resolve().parent.parent
+BASE_DIR = Path(__file__).resolve().parents[2]
 DATA_DIR = BASE_DIR / "data"
 
 STANDS_FILE = DATA_DIR / "lppr_stands.csv"

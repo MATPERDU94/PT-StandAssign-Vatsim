@@ -13,7 +13,7 @@ import streamlit as st
 st.set_page_config(page_title="LPPR Stand Manager", page_icon="🛬", layout="wide")
 
 # Subir da pasta 'frontend' para a raiz do projeto
-BASE_DIR = Path(__file__).resolve().parent.parent
+BASE_DIR = Path(__file__).resolve().parents[2]
 DATA_DIR = BASE_DIR / "data"
 
 ATTR_FILE = DATA_DIR / "lppr_atribuicoes.csv"

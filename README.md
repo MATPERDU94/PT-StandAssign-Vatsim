@@ -4,6 +4,29 @@ Projeto para o desenvolvimento de um sistema de atribuição automática de stan
 Este é um projeto pessoal, que tem como objetivo aprender desenvolvimento de software e aproveitar o tempo dedicado ao estudo para contribuir para organizações como, neste caso, a VATSIM Portugal.
 
 
+## Como correr
+
+```bash
+python3 -m venv venv
+venv/bin/pip install -r requirements.txt
+
+python3 run.py           # sistema normal
+python3 run.py --teste   # modo de teste (atribuições simuladas)
+```
+
+## Estrutura do repositório
+
+```
+.streamlit/    configuração do Streamlit (tem de ficar na raiz)
+data/          CSVs de stands e aeronaves (os ficheiros gerados ficam aqui, ignorados pelo Git)
+docs/          documento técnico e cartas do aeródromo (docs/cartas/)
+src/
+  backend/     motor: radar VATSIM, ocupação e atribuição de stands
+  frontend/    dashboard Streamlit
+run.py         arranca tudo (motor + dashboard)
+```
+
+
 # Plano por etapas: stands automáticos no Porto (LPPR)
 
 

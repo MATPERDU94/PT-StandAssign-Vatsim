@@ -5,6 +5,7 @@ from html import escape
 from pathlib import Path
 
 import pandas as pd
+import requests
 import streamlit as st
 
 # ==========================================
@@ -21,6 +22,9 @@ OCCUPANCY_FILE = DATA_DIR / "lppr_stands_ocupacao.csv"
 STANDS_FILE = DATA_DIR / "lppr_stands.csv"
 
 REFRESH_SECONDS = 10
+
+METAR_URL = "https://metar.vatsim.net/LPPR"
+METAR_TTL_SECONDS = 60
 
 # Versões recentes do Streamlit usam width="stretch"; as antigas use_container_width=True
 _ST_VERSION = tuple(int(x) for x in re.findall(r"\d+", st.__version__)[:2])
@@ -50,8 +54,28 @@ st.markdown(
         display: flex; justify-content: space-between; align-items: center;
         box-shadow: 0 10px 30px rgba(11, 42, 74, .25); margin-bottom: 1.4rem;
     }
-    .hero h1 { color: #fff; font-size: 1.9rem; margin: 0; padding: 0; font-weight: 700; }
-    .hero p { margin: .3rem 0 0 0; opacity: .8; font-size: .95rem; }
+    .hero .eyebrow { font-size: .8rem; letter-spacing: .14em; text-transform: uppercase;
+                     opacity: .75; font-weight: 600; }
+    .hero h1 { color: #fff; font-size: 2.3rem; margin: .15rem 0 0 0; padding: 0; font-weight: 800;
+               line-height: 1.15; letter-spacing: -.01em; }
+    .hero .place { margin: .3rem 0 0 0; font-size: 1.15rem; font-weight: 600; color: #cfe4ff; }
+    .hero .place .vatsim {
+        display: inline-block; margin-left: .4rem; padding: .1rem .55rem; border-radius: 6px;
+        background: #fff; color: #0f4c81; font-size: .8rem; font-weight: 800; letter-spacing: .06em;
+        vertical-align: 2px;
+    }
+
+    .metar {
+        display: flex; align-items: center; gap: 1rem; flex-wrap: wrap;
+        background: var(--secondary-background-color); border: 1px solid rgba(128,128,128,.18);
+        border-left: 4px solid #1b6ca8; border-radius: 12px; padding: .7rem 1rem; margin-bottom: 1rem;
+    }
+    .metar .tag { font-size: .72rem; font-weight: 800; letter-spacing: .12em; color: #6fb3ff; }
+    .metar .raw { font-family: ui-monospace, Menlo, monospace; font-size: .95rem; flex: 1 1 420px; }
+    .metar .chips { display: flex; gap: .4rem; flex-wrap: wrap; }
+    .metar .chip { font-size: .78rem; padding: .2rem .6rem; border-radius: 999px;
+                   background: rgba(27,108,168,.18); white-space: nowrap; }
+    .metar.erro { border-left-color: #7c8594; opacity: .8; }
     .hero .clock { text-align: right; }
     .hero .clock .time { font-family: ui-monospace, Menlo, monospace; font-size: 2rem; font-weight: 600; }
     .hero .clock .label { font-size: .75rem; letter-spacing: .12em; opacity: .7; text-transform: uppercase; }
@@ -132,6 +156,60 @@ def dms_to_decimal(value):
     return -dec if hemi in "SW" else dec
 
 
+@st.cache_data(ttl=METAR_TTL_SECONDS, show_spinner=False)
+def fetch_metar():
+    """Vai buscar o METAR do LPPR à VATSIM (em cache durante METAR_TTL_SECONDS)."""
+    try:
+        r = requests.get(METAR_URL, timeout=5)
+        r.raise_for_status()
+        text = r.text.strip()
+        return text or None
+    except requests.RequestException:
+        return None
+
+
+def metar_chips(metar):
+    """Extrai vento, visibilidade, temperatura e QNH do METAR em texto."""
+    chips = []
+    wind = re.search(r"\b(\d{3}|VRB)(\d{2,3})(?:G(\d{2,3}))?KT\b", metar)
+    if wind:
+        direc = "Variável" if wind.group(1) == "VRB" else f"{wind.group(1)}°"
+        gust = f" G{int(wind.group(3))}" if wind.group(3) else ""
+        chips.append(f"💨 {direc} / {int(wind.group(2))}{gust} kt")
+    if "CAVOK" in metar:
+        chips.append("👁️ CAVOK")
+    else:
+        vis = re.search(r"KT\S*\s+(?:\d{3}V\d{3}\s+)?(\d{4})\b", metar)
+        if vis:
+            v = int(vis.group(1))
+            chips.append("👁️ ≥10 km" if v == 9999 else f"👁️ {v} m")
+    temp = re.search(r"\b(M?\d{2})/(M?\d{2})\b", metar)
+    if temp:
+        t, d = (x.replace("M", "-") for x in temp.groups())
+        chips.append(f"🌡️ {int(t)}°C / {int(d)}°C")
+    qnh = re.search(r"\bQ(\d{4})\b", metar)
+    if qnh:
+        chips.append(f"⏱️ QNH {qnh.group(1)}")
+    return chips
+
+
+def render_metar():
+    metar = fetch_metar()
+    if not metar:
+        st.markdown(
+            '<div class="metar erro"><span class="tag">METAR LPPR</span>'
+            '<span class="raw">Indisponível de momento</span></div>',
+            unsafe_allow_html=True,
+        )
+        return
+    chips = "".join(f'<span class="chip">{escape(c)}</span>' for c in metar_chips(metar))
+    st.markdown(
+        f'<div class="metar"><span class="tag">METAR</span>'
+        f'<span class="raw">{escape(metar)}</span><div class="chips">{chips}</div></div>',
+        unsafe_allow_html=True,
+    )
+
+
 def kpi(label, value, sub="", pct=None, color="#1b6ca8"):
     bar = '<div class="bar" style="visibility:hidden"></div>'
     if pct is not None:
@@ -157,13 +235,17 @@ def render_dashboard():
 
     now = datetime.now(timezone.utc)
 
+    # --- METAR ---
+    render_metar()
+
     # --- Cabeçalho ---
     st.markdown(
         f"""
         <div class="hero">
           <div>
-            <h1>🛬 LPPR · Gestão de Stands</h1>
-            <p>Aeroporto Francisco Sá Carneiro (Porto) · VATSIM</p>
+            <div class="eyebrow">🛬 LPPR · Gestão de Stands</div>
+            <h1>Aeroporto Francisco Sá Carneiro</h1>
+            <div class="place">Porto <span class="vatsim">VATSIM</span></div>
             <div class="live"><span class="dot"></span> Em direto · atualiza a cada {REFRESH_SECONDS}s</div>
           </div>
           <div class="clock">

@@ -23,6 +23,8 @@ Sem configuração, fica em simulação e não envia nada.
 3. Em `callsigns_permitidos`, põe o(s) teu(s) callsign(s) de teste. Com `enviar_a_todos` a `false`, só esses recebem.
 4. Deixa `modo_simulacao` a `true` para ver em `logs/hoppie.log` o que seria enviado; muda para `false` para enviar a sério.
 
+Para testar o envio na hora: `python3 src/backend/hoppie_sender.py --enviar-teste PT320 S37` (mostra a resposta do Hoppie).
+
 Cada callsign recebe o telex uma só vez por stand (se o stand mudar, recebe outro). Tudo fica registado em
 `data/lppr_hoppie_enviados.csv` (ou `data/lppr_hoppie_teste_enviados.csv` com `--teste`).
 A estação de envio é `PTSTAND`, para não ocupar o callsign `LPPR` que os controladores usam no CPDLC.

@@ -14,6 +14,7 @@ O logon também pode vir da variável de ambiente HOPPIE_LOGON.
 Uso:
     python3 src/backend/hoppie_sender.py           # lê lppr_atribuicoes.csv
     python3 src/backend/hoppie_sender.py --teste   # lê lppr_atribuicoes_teste.csv
+    python3 src/backend/hoppie_sender.py --enviar-teste PT320 [S37]   # envia já um telex de teste
 """
 import csv
 import json
@@ -32,7 +33,9 @@ BASE_DIR = Path(__file__).resolve().parents[2]
 DATA_DIR = BASE_DIR / "data"
 CONFIG_FILE = BASE_DIR / "hoppie_config.json"
 
-HOPPIE_URL = "https://www.hoppie.nl/acars/system/connect.html"
+# URL oficial em HTTP simples (é o que o próprio cliente do Hoppie usa). Com HTTPS
+# o servidor pode redirecionar, e um POST redirecionado perde os dados.
+HOPPIE_URL = "http://www.hoppie.nl/acars/system/connect.html"
 TIMEOUT = 15            # segundos (recomendação do Hoppie)
 PAUSA_ENTRE_ENVIOS = 3  # o Hoppie pede para não enviar várias mensagens em 2 s
 MAX_TENTATIVAS = 3      # tentativas por callsign + stand antes de desistir
@@ -133,11 +136,16 @@ def hoppie_pedido(config, tipo, destino, packet):
         "packet": packet,
     }
     try:
-        r = requests.post(HOPPIE_URL, data=dados, timeout=TIMEOUT)
-        r.raise_for_status()
-        texto = r.text.strip()
+        r = requests.post(HOPPIE_URL, data=dados, timeout=TIMEOUT, allow_redirects=False,
+                          headers={"User-Agent": "PT-StandAssign-Vatsim"})
     except requests.RequestException as e:
         return False, f"falha de ligação: {e}"
+    texto = r.text.strip()
+    log(f"   ↳ Hoppie {tipo} from={config['estacao']} to={destino} | HTTP {r.status_code} | "
+        f"resposta: {texto[:200]!r}")
+    if r.status_code != 200:
+        destino_redir = r.headers.get("Location", "")
+        return False, f"HTTP {r.status_code} {destino_redir} {texto[:100]}".strip()
     return texto.lower().startswith("ok"), texto
 
 
@@ -232,8 +240,35 @@ def correr_envio(config, ficheiro_atribuicoes, ficheiro_registo, modo_teste):
     gravar_registo(ficheiro_registo, registo)
 
 
+def enviar_teste_manual(callsign, stand):
+    """Envia já um telex de teste a um callsign, sem olhar para a lista nem para o ATC."""
+    config = carregar_config()
+    if not config["logon"]:
+        log("❌ Sem código de logon (hoppie_config.json ou HOPPIE_LOGON).")
+        return 1
+    callsign = callsign.strip().upper()
+    log(f"🔧 Teste manual: estação {config['estacao']} → {callsign} (stand {stand})")
+
+    online = piloto_no_hoppie(config, callsign)
+    estado = {True: "ligado", False: "NÃO está ligado", None: "estado desconhecido"}[online]
+    log(f"   {callsign} no Hoppie: {estado}")
+
+    ok, resposta = hoppie_pedido(config, "telex", callsign, texto_telex(stand, modo_teste=True))
+    log(("✅ O Hoppie aceitou o telex." if ok else "❌ O Hoppie recusou o telex.") + f" Resposta: {resposta!r}")
+    return 0 if ok else 1
+
+
 def main():
-    modo_teste = "--teste" in sys.argv[1:]
+    args = sys.argv[1:]
+    if "--enviar-teste" in args:
+        i = args.index("--enviar-teste")
+        if i + 1 >= len(args):
+            print("Uso: python3 src/backend/hoppie_sender.py --enviar-teste CALLSIGN [STAND]")
+            sys.exit(2)
+        stand = args[i + 2] if i + 2 < len(args) and not args[i + 2].startswith("--") else "TEST"
+        sys.exit(enviar_teste_manual(args[i + 1], stand))
+
+    modo_teste = "--teste" in args
     if modo_teste:
         ficheiro_atribuicoes = DATA_DIR / "lppr_atribuicoes_teste.csv"
         ficheiro_registo = DATA_DIR / "lppr_hoppie_teste_enviados.csv"

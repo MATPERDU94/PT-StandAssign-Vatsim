@@ -139,7 +139,7 @@ def load_data(filepath):
         df = pd.read_csv(filepath, skipinitialspace=True, comment="#",
                          keep_default_na=False, na_values=[""])
         df.columns = df.columns.str.strip()
-        for col in df.select_dtypes(include="object").columns:
+        for col in df.select_dtypes(include=["object", "string"]).columns:
             df[col] = df[col].str.strip()
         return df
     except Exception:

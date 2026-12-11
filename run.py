@@ -6,6 +6,7 @@ Uso:
     python3 run.py --teste   # modo de teste (test_assignment.py)
 """
 import hashlib
+import os
 import subprocess
 import sys
 import time
@@ -72,6 +73,9 @@ def start_system(modo_teste=False):
         print("🚀 A INICIAR O SISTEMA COMPLETO LPPR...")
         atribuicao = ("atribuicao", "src/backend/assign_stands.py")
 
+    # Os scripts filhos (ocupação e dashboard) sabem o modo por esta variável
+    env = dict(os.environ, LPPR_MODO_TESTE="1" if modo_teste else "0")
+
     log_dir = BASE_DIR / "logs"
     log_dir.mkdir(exist_ok=True)
 
@@ -91,7 +95,7 @@ def start_system(modo_teste=False):
 
         p = subprocess.Popen(
             [sys.executable, str(BASE_DIR / script), *args],
-            cwd=BASE_DIR, stdout=log_file, stderr=subprocess.STDOUT,
+            cwd=BASE_DIR, stdout=log_file, stderr=subprocess.STDOUT, env=env,
         )
         processes.append((name, p, log_file))
 
@@ -105,7 +109,7 @@ def start_system(modo_teste=False):
         # 2. Abrir o Streamlit no primeiro plano (cwd na raiz para ler .streamlit/config.toml)
         subprocess.run(
             [sys.executable, "-m", "streamlit", "run", str(BASE_DIR / "src" / "frontend" / "dashboard.py")],
-            cwd=BASE_DIR,
+            cwd=BASE_DIR, env=env,
         )
     except KeyboardInterrupt:
         pass

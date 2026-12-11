@@ -13,7 +13,9 @@ DATA_DIR = BASE_DIR / "data"
 
 STANDS_FILE = DATA_DIR / "lppr_stands.csv"
 OCCUPANCY_FILE = DATA_DIR / "lppr_stands_ocupacao.csv" 
-ATTR_FILE = DATA_DIR / "lppr_atribuicoes.csv" 
+# Em modo de teste (python3 run.py --teste) limpa o ficheiro de atribuições de teste
+MODO_TESTE = os.environ.get("LPPR_MODO_TESTE") == "1"
+ATTR_FILE = DATA_DIR / ("lppr_atribuicoes_teste.csv" if MODO_TESTE else "lppr_atribuicoes.csv")
 
 REFRESH_RATE = 15 
 

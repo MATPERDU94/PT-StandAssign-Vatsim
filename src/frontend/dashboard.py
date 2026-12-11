@@ -1,3 +1,4 @@
+import os
 import re
 import time
 from datetime import datetime, timezone
@@ -17,7 +18,9 @@ st.set_page_config(page_title="LPPR Stand Manager", page_icon="🛬", layout="wi
 BASE_DIR = Path(__file__).resolve().parents[2]
 DATA_DIR = BASE_DIR / "data"
 
-ATTR_FILE = DATA_DIR / "lppr_atribuicoes.csv"
+# Em modo de teste (python3 run.py --teste) mostra as atribuições de teste
+MODO_TESTE = os.environ.get("LPPR_MODO_TESTE") == "1"
+ATTR_FILE = DATA_DIR / ("lppr_atribuicoes_teste.csv" if MODO_TESTE else "lppr_atribuicoes.csv")
 OCCUPANCY_FILE = DATA_DIR / "lppr_stands_ocupacao.csv"
 STANDS_FILE = DATA_DIR / "lppr_stands.csv"
 
@@ -76,6 +79,11 @@ st.markdown(
     .metar .chip { font-size: .78rem; padding: .2rem .6rem; border-radius: 999px;
                    background: rgba(27,108,168,.18); white-space: nowrap; }
     .metar.erro { border-left-color: #7c8594; opacity: .8; }
+    .hero .place .teste {
+        background: #f5a524; color: #1a1300; font-size: .72rem; font-weight: 800;
+        padding: .15rem .55rem; border-radius: 6px; letter-spacing: .08em; vertical-align: middle;
+        margin-left: .3rem;
+    }
     .hero .clock { text-align: right; }
     .hero .clock .time { font-family: ui-monospace, Menlo, monospace; font-size: 2rem; font-weight: 600; }
     .hero .clock .label { font-size: .75rem; letter-spacing: .12em; opacity: .7; text-transform: uppercase; }
@@ -239,13 +247,14 @@ def render_dashboard():
     render_metar()
 
     # --- Cabeçalho ---
+    badge_teste = '<span class="teste">MODO TESTE</span>' if MODO_TESTE else ""
     st.markdown(
         f"""
         <div class="hero">
           <div>
             <div class="eyebrow">🛬 LPPR · Gestão de Stands</div>
             <h1>Aeroporto Francisco Sá Carneiro</h1>
-            <div class="place">Porto <span class="vatsim">VATSIM</span></div>
+            <div class="place">Porto <span class="vatsim">VATSIM</span>{badge_teste}</div>
             <div class="live"><span class="dot"></span> Em direto · atualiza a cada {REFRESH_SECONDS}s</div>
           </div>
           <div class="clock">

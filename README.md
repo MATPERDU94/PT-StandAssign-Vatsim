@@ -13,6 +13,20 @@ python3 run.py           # sistema normal
 python3 run.py --teste   # modo de teste (atribuições simuladas)
 ```
 
+## Envio por Hoppie (telex)
+
+O `hoppie_sender.py` arranca com o `run.py` e envia a cada piloto um telex com o stand atribuído.
+Sem configuração, fica em simulação e não envia nada.
+
+1. Copia `hoppie_config.example.json` para `hoppie_config.json` (na raiz; este ficheiro é ignorado pelo Git).
+2. Em `logon`, põe o teu código pessoal do Hoppie (também pode vir da variável de ambiente `HOPPIE_LOGON`).
+3. Em `callsigns_permitidos`, põe o(s) teu(s) callsign(s) de teste. Com `enviar_a_todos` a `false`, só esses recebem.
+4. Deixa `modo_simulacao` a `true` para ver em `logs/hoppie.log` o que seria enviado; muda para `false` para enviar a sério.
+
+Cada callsign recebe o telex uma só vez por stand (se o stand mudar, recebe outro). Tudo fica registado em
+`data/lppr_hoppie_enviados.csv` (ou `data/lppr_hoppie_teste_enviados.csv` com `--teste`).
+A estação de envio é `PTSTAND`, para não ocupar o callsign `LPPR` que os controladores usam no CPDLC.
+
 ## Estrutura do repositório
 
 ```
@@ -23,7 +37,8 @@ src/
   backend/     motor: radar VATSIM, ocupação e atribuição de stands
   frontend/    dashboard Streamlit
   requirements.txt  dependências Python (instaladas pelo run.py)
-run.py         arranca tudo (motor + dashboard)
+run.py         arranca tudo (motor + envio Hoppie + dashboard)
+hoppie_config.example.json  modelo da configuração do Hoppie
 ```
 
 
@@ -61,9 +76,9 @@ run.py         arranca tudo (motor + dashboard)
 - <mark>Numa primeira fase, mostrar as atribuições no ecrã sem enviar nada.</mark>
 
 ## Etapa 6: Ligar o envio via Hoppie (1 a 2 dias)
-- Enviar o telex uma única vez por aeronave.
-- Tratar os erros de envio (a rede Hoppie nem sempre é fiável).
-- Escrever um registo (log) de tudo o que é enviado, para perceber as decisões.
+- <mark>Enviar o telex uma única vez por aeronave.</mark>
+- <mark>Tratar os erros de envio (a rede Hoppie nem sempre é fiável).</mark>
+- <mark>Escrever um registo (log) de tudo o que é enviado, para perceber as decisões.</mark>
 
 
 ===================================================

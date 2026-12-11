@@ -6,6 +6,9 @@ data/lppr_atribuicoes_teste.csv
 data/lppr_hoppie_enviados.csv
 data/lppr_hoppie_teste_enviados.csv
 
+# Configuração do Hoppie (tem o código de logon, nunca vai para o Git)
+hoppie_config.json
+
 # Logs
 logs/
 

@@ -79,17 +79,18 @@ def start_system(modo_teste=False):
         ("radar", "src/backend/lppr_vatsim_loop.py"),
         ("ocupacao", "src/backend/lppr_check_occupancy.py"),
         atribuicao,
+        ("hoppie", "src/backend/hoppie_sender.py", *(["--teste"] if modo_teste else [])),
     ]
 
     processes = []
 
     # 1. Iniciar os motores em background (com o Python do venv)
-    for name, script in scripts:
+    for name, script, *args in scripts:
         log_file = open(log_dir / f"{name}.log", "w", encoding="utf-8")
         print(f"A iniciar {name}...")
 
         p = subprocess.Popen(
-            [sys.executable, str(BASE_DIR / script)],
+            [sys.executable, str(BASE_DIR / script), *args],
             cwd=BASE_DIR, stdout=log_file, stderr=subprocess.STDOUT,
         )
         processes.append((name, p, log_file))

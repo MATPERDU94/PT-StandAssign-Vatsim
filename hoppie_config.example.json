@@ -1,0 +1,8 @@
+{
+  "logon": "COLOCA_AQUI_O_TEU_CODIGO_HOPPIE",
+  "estacao": "PTSTAND",
+  "modo_simulacao": true,
+  "enviar_a_todos": false,
+  "callsigns_permitidos": ["TAP123"],
+  "intervalo_segundos": 30
+}
